@@ -2,7 +2,7 @@ from sys import argv
 
 from srmt.training_config import ExperimentBtlnck
 from srmt.training_utils import run, create_sf_config
-
+import logging
 
 def recursive_update(experiment: dict, key, value):
     if key in experiment:
@@ -39,6 +39,8 @@ def parse_args_to_items(argv_):
 
 
 def main():
+    #logging.getLogger().setLevel(logging.ERROR)
+    #logging.getLogger("sample_factory").setLevel(logging.ERROR)
     experiment = ExperimentBtlnck()
     experiment = create_sf_config(experiment).__dict__
     keys, values = parse_args_to_items(list(argv))
