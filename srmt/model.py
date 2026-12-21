@@ -311,17 +311,17 @@ class TransformerCore(ModelCore):
 
         # Current observation representation
         core_out = x[:, -1:]
-        print("Hidden states:", hidden_states.shape)
-        print("BERT output:", x.shape)
+        # print("Hidden states:", hidden_states.shape)
+        # print("BERT output:", x.shape)
 
-        if self.last_self_attention is not None:
-            print("Self attention:", self.last_self_attention.shape)
+        # if self.last_self_attention is not None:
+        #     print("Self attention:", self.last_self_attention.shape)
 
-        if self.last_cross_attention is not None:
-            print("Cross attention:", self.last_cross_attention.shape)
+        # if self.last_cross_attention is not None:
+        #     print("Cross attention:", self.last_cross_attention.shape)
 
-        print("Core output:", core_out.shape)
-        
+        # print("Core output:", core_out.shape)
+
         if self.use_memory:
             if first_time_mem:
                 my_new_mem = core_out.contiguous()
