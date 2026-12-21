@@ -150,6 +150,19 @@ class TransformerCore(ModelCore):
         core_cfg_copy = cfg.core.copy()
         core_cfg_copy['hidden_size'] = core_cfg_copy.pop('core_hidden_size')
         self.core_transformer = GPT2Block(GPT2Config(**core_cfg_copy))
+
+        self.last_self_attention = None
+        self.last_cross_attention = None
+
+        self.core_transformer.attn.register_forward_hook(
+            self._capture_self_attention
+        )
+
+        if hasattr(self.core_transformer, "crossattention"):
+            self.core_transformer.crossattention.register_forward_hook(
+                self._capture_cross_attention
+            )
+
         self.rnn_placeholder = nn.Linear(self.core_cfg.core_hidden_size, 1, bias=False)
         self.wpe = nn.Embedding(core_cfg_copy['max_position_embeddings'], 
                                 self.core_cfg.core_hidden_size)
@@ -158,11 +171,27 @@ class TransformerCore(ModelCore):
                                       self.core_cfg.core_hidden_size, 
                                       bias=False)
         self.ln_f = nn.LayerNorm(self.core_cfg.core_hidden_size, eps=1e-5)
-        
+
+    def _capture_self_attention(self, module, inputs, output):
+        weights = output[-1]
+
+        self.last_self_attention = (
+            weights.detach() if weights is not None else None
+        )
+
+    def _capture_cross_attention(self, module, inputs, output):
+        weights = output[-1]
+
+        self.last_cross_attention = (
+            weights.detach() if weights is not None else None
+        )
+
     def forward(self, head_output, rnn_states, 
                 agent_memory=None, global_memory=None, 
                 history_seq=None, **kwargs
                ):
+        self.last_self_attention = None
+        self.last_cross_attention = None
         is_seq = not torch.is_tensor(head_output)
         if not is_seq:
             head_output = head_output.unsqueeze(1)
@@ -198,10 +227,21 @@ class TransformerCore(ModelCore):
         if agent_memory is not None:
             if self.use_global_memory:
                 encoder_hidden_states = restored_global_memory.contiguous()
-        x = self.core_transformer(hidden_states=hidden_states.contiguous(),
-                                  encoder_hidden_states=encoder_hidden_states,
-                                 )[0]
-        x = self.ln_f(x)
+
+        block_output = self.core_transformer(
+            hidden_states=hidden_states.contiguous(),
+            encoder_hidden_states=encoder_hidden_states,
+            output_attentions=True,
+        )
+        x = block_output[0]
+        if self.last_self_attention is not None:
+            print(
+                self.last_self_attention[0, :, -1, :]
+                .mean(dim=0)
+                .detach()
+                .cpu()
+                .numpy()
+            )
         core_out = x[:,-1:]
         
         if self.use_memory:
