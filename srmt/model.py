@@ -179,6 +179,14 @@ class TransformerCore(ModelCore):
             self.core_cfg.max_position_embeddings,
             hidden_size
         )
+        self.input_layer_norm = nn.LayerNorm(
+    hidden_size,
+    eps=bert_config.layer_norm_eps
+)
+
+        self.input_dropout = nn.Dropout(
+            bert_config.hidden_dropout_prob
+        )
 
         # Cross-attention для глобальной памяти
         self.global_cross_attention = nn.MultiheadAttention(
@@ -272,9 +280,13 @@ class TransformerCore(ModelCore):
             dtype=torch.long,
             device=inputs.device
         ).unsqueeze(0)
-
         position_embeds = self.wpe(position_ids)
-        hidden_states = inputs + position_embeds
+
+        hidden_states = self.input_layer_norm(
+            inputs + position_embeds
+        )
+
+        hidden_states = self.input_dropout(hidden_states)
 
         # Prepare global memory
         encoder_hidden_states = None

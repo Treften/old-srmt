@@ -192,7 +192,7 @@ class ExperimentBtlnck(Experiment):
                                                           )
     attn_core: bool = False
     core_memory: bool = False
-    use_global_memory: bool = True
+    use_global_memory: bool = False
     action_hist: bool = False
     clear_memory: bool = False
 
