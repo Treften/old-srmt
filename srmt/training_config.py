@@ -190,7 +190,7 @@ class ExperimentBtlnck(Experiment):
                                                            # use negative revard value for movement on the map regardless its direction
                                                            any_move_reward=False
                                                           )
-    attn_core: bool = True
+    attn_core: bool = False
     core_memory: bool = False
     use_global_memory: bool = False
     action_hist: bool = False
