@@ -1,6 +1,6 @@
 from typing import Optional, Union
 from pogema import GridConfig
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from srmt.model import EncoderConfig, CoreConfig
 from srmt.preprocessing import PreprocessorConfig
@@ -55,6 +55,8 @@ class EnvironmentMazes(Environment):
 
 class Experiment(BaseModel):
     core_backbone: Literal['gpt', 'bert'] = 'gpt'
+    bert_dropout: float = Field(0.0, ge=0.0, lt=1.0)
+    bert_memory_readout: bool = False
     environment: Environment = EnvironmentMazes()
     encoder: EncoderConfig = EncoderConfig(extra_fc_layers=1,
                                            hidden_size=512,

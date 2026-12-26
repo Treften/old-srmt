@@ -26,12 +26,18 @@ class BertTransformerCore(ModelCore):
         num_heads = self.core_cfg.num_attention_heads
         if hidden_size % num_heads:
             raise ValueError("core_hidden_size must be divisible by num_attention_heads")
+        dropout = getattr(cfg, 'bert_dropout', 0.0)
+        self.memory_readout = getattr(cfg, 'bert_memory_readout', False)
+        if self.memory_readout and not self.use_memory:
+            raise ValueError("bert_memory_readout requires core_memory=true")
 
         bert_config = BertConfig(
             hidden_size=hidden_size,
             num_attention_heads=num_heads,
             intermediate_size=4 * hidden_size,
             max_position_embeddings=self.core_cfg.max_position_embeddings,
+            hidden_dropout_prob=dropout,
+            attention_probs_dropout_prob=dropout,
             is_decoder=False,
             add_cross_attention=False,
         )
@@ -96,13 +102,18 @@ class BertTransformerCore(ModelCore):
             self.last_cross_attention = weights.detach()
 
         core_out = hidden[:, -1:]
-        rnn_out = self.rnn_placeholder(core_out).squeeze(1)
         extra = {}
         if self.use_memory:
             # With no previous token, initialize memory from the current output.
             memory_token = hidden[:, :1] if has_agent_memory else core_out
-            extra['agent_new_memory'] = self.mem_head(memory_token).squeeze(1)
+            new_memory = self.mem_head(memory_token)
+            if self.memory_readout:
+                # PPO consumes stored memory as a constant. Include the write
+                # projection in the policy path so it receives a direct gradient.
+                core_out = core_out + new_memory
+            extra['agent_new_memory'] = new_memory.squeeze(1)
             extra['global_memory'] = global_memory
+        rnn_out = self.rnn_placeholder(core_out).squeeze(1)
         if history is not None:
             updated = torch.cat([history[:, 1:], current], dim=1)
             extra['new_history_seq'] = updated.flatten(start_dim=1)

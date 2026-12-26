@@ -31,6 +31,21 @@ Its checkpoints have different parameters from GPT checkpoints, so use a separat
 experiment directory. Evaluation reads the backbone from the checkpoint's
 `config.json`.
 
+For PPO training, `bert_dropout` controls dropout in the BERT layer and shared
+memory attention. It defaults to zero to keep rollout and learner predictions
+consistent for the same weights and inputs. `bert_memory_readout=true` adds the
+projected memory token to the policy representation. This gives `mem_head` a
+direct gradient from the policy and value losses. It changes the model's forward
+pass, so use a new experiment directory when enabling it.
+
+```bash
+python train.py --experiment=bert_ppo_readout --core_backbone=bert --attn_core=true --core_memory=true --use_global_memory=true --bert_dropout=0 --bert_memory_readout=true
+```
+
+The readout does not backpropagate through earlier rollout steps. The Sample
+Factory learner consumes stored memory as input. To isolate the effects, also
+run with `bert_memory_readout=false` under a different experiment name.
+
 For example, SRMT with reward functions from the [paper](https://arxiv.org/abs/2501.13200) is trained as follows.
 
 Sparse reward function:
