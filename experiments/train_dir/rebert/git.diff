@@ -1,0 +1,48 @@
+diff --git a/experiments/train_dir/vvm62/.summary/0/events.out.tfevents.1797765849.da323fbbb24e b/experiments/train_dir/vvm62/.summary/0/events.out.tfevents.1797765849.da323fbbb24e
+deleted file mode 100644
+index fcc52a3..0000000
+Binary files a/experiments/train_dir/vvm62/.summary/0/events.out.tfevents.1797765849.da323fbbb24e and /dev/null differ
+diff --git a/experiments/train_dir/vvm62/checkpoint_p0/best_000000320_5242880_CSR_1.000.zip b/experiments/train_dir/vvm62/checkpoint_p0/best_000000320_5242880_CSR_1.000.zip
+deleted file mode 100644
+index aa9a35e..0000000
+Binary files a/experiments/train_dir/vvm62/checkpoint_p0/best_000000320_5242880_CSR_1.000.zip and /dev/null differ
+diff --git a/experiments/train_dir/vvm62/checkpoint_p0/checkpoint_000001248_20447232.zip b/experiments/train_dir/vvm62/checkpoint_p0/checkpoint_000001248_20447232.zip
+deleted file mode 100644
+index 6e94c96..0000000
+Binary files a/experiments/train_dir/vvm62/checkpoint_p0/checkpoint_000001248_20447232.zip and /dev/null differ
+diff --git a/experiments/train_dir/vvm62/config.json b/experiments/train_dir/vvm62/config.json
+index 89d8e31..dbe9ddd 100644
+--- a/experiments/train_dir/vvm62/config.json
++++ b/experiments/train_dir/vvm62/config.json
+@@ -120,6 +120,7 @@
+   "pbt_target_objective": "true_objective",
+   "pbt_perturb_min": 1.1,
+   "pbt_perturb_max": 1.5,
++  "core_backbone": "bert",
+   "environment": {
+     "grid_config": {
+       "MOVES": [
+@@ -214,6 +215,6 @@
+   "cli_args": {
+     "env": "PogemaBtlnck-v0"
+   },
+-  "git_hash": "16bdfd7a1f8c494dcf7688943a2e24f6fc0a0504",
++  "git_hash": "2d22a7210b5fc3dee4fde6e4fa51196791c4ac70",
+   "git_repo_name": "https://github.com/Treften/old-srmt.git"
+ }
+\ No newline at end of file
+diff --git a/experiments/train_dir/vvm62/git.diff b/experiments/train_dir/vvm62/git.diff
+index 39d1aa8..e69de29 100644
+--- a/experiments/train_dir/vvm62/git.diff
++++ b/experiments/train_dir/vvm62/git.diff
+@@ -1,5 +0,0 @@
+-diff --git a/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so b/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so
+-old mode 100644
+-new mode 100755
+-index a1fd933..8014d74
+-Binary files a/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so and b/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so differ
+diff --git a/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so b/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so
+old mode 100644
+new mode 100755
+index a1fd933..8014d74
+Binary files a/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so and b/follower_cpp/planner.cpython-310-x86_64-linux-gnu.so differ
