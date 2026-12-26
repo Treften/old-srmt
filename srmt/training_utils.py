@@ -52,7 +52,8 @@ def run(config=None):
         params = Namespace(**config)
         params.wandb_thread_mode = False
 
-    if str(config.get("attn_core", None)).lower() == "true":
+    if (str(config.get("attn_core", None)).lower() == "true"
+            or config.get("core_backbone") == "bert"):
         register_custom_core()
     exp = Experiment(**config)
     flat_config = Namespace(**exp.dict())

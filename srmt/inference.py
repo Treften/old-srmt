@@ -70,7 +70,8 @@ class AttnCoreMemInference:
         device = config.device
 
         register_custom_model()
-        if getattr(config.training_config, 'attn_core', False):
+        if (getattr(config.training_config, 'attn_core', False)
+                or getattr(config.training_config, 'core_backbone', 'gpt') == 'bert'):
             register_custom_core()
 
         self.path = config.path_to_weights

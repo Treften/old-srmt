@@ -9,8 +9,8 @@ from sample_factory.algo.utils.context import global_model_factory
 from sample_factory.utils.typing import Config, ObsSpace
 from sample_factory.algo.utils.torch_utils import calc_num_elements
 from sample_factory.utils.utils import log
-from transformers import BertConfig
-from transformers.models.bert.modeling_bert import BertLayer
+from transformers import GPT2Config
+from transformers.models.gpt2.modeling_gpt2 import GPT2Block
 from torch import nn as nn
 
 
@@ -144,84 +144,41 @@ class TransformerCore(ModelCore):
     def __init__(self, cfg: Config, input_size: int):
         super().__init__(cfg)
         self.core_cfg: CoreConfig = CoreConfig(**cfg.core)
-
-
         self.use_memory = cfg.core_memory
         self.use_global_memory = cfg.use_global_memory
         self.num_agents = cfg.environment['grid_config']['num_agents']
-
-        hidden_size = self.core_cfg.core_hidden_size
-        num_heads = self.core_cfg.num_attention_heads
-
-        # Конфигурация BERT Encoder
-        bert_config = BertConfig(
-            hidden_size=hidden_size,
-            num_attention_heads=num_heads,
-            intermediate_size=hidden_size * 4,
-            max_position_embeddings=self.core_cfg.max_position_embeddings,
-
-            # Двунаправленное внимание
-            is_decoder=False,
-            add_cross_attention=False,
-
-            # Параметры BERT
-            hidden_dropout_prob=0.1,
-            attention_probs_dropout_prob=0.1,
-        )
-
-        # Eager нужен для получения весов внимания
-        bert_config._attn_implementation = "eager"
-
-        self.core_transformer = BertLayer(bert_config)
-
-        # Позиционные эмбеддинги
-        self.wpe = nn.Embedding(
-            self.core_cfg.max_position_embeddings,
-            hidden_size
-        )
-        self.input_layer_norm = nn.LayerNorm(
-    hidden_size,
-    eps=bert_config.layer_norm_eps
-)
-
-        self.input_dropout = nn.Dropout(
-            bert_config.hidden_dropout_prob
-        )
-
-        # Cross-attention для глобальной памяти
-        self.global_cross_attention = nn.MultiheadAttention(
-            embed_dim=hidden_size,
-            num_heads=num_heads,
-            batch_first=True
-        )
-
-        self.cross_attention_norm = nn.LayerNorm(hidden_size)
+        core_cfg_copy = cfg.core.copy()
+        core_cfg_copy['hidden_size'] = core_cfg_copy.pop('core_hidden_size')
+        self.core_transformer = GPT2Block(GPT2Config(**core_cfg_copy))
 
         self.last_self_attention = None
         self.last_cross_attention = None
 
-        self.core_transformer.attention.register_forward_hook(
+        self.core_transformer.attn.register_forward_hook(
             self._capture_self_attention
         )
 
+        if hasattr(self.core_transformer, "crossattention"):
+            self.core_transformer.crossattention.register_forward_hook(
+                self._capture_cross_attention
+            )
+
         self.rnn_placeholder = nn.Linear(self.core_cfg.core_hidden_size, 1, bias=False)
+        self.wpe = nn.Embedding(core_cfg_copy['max_position_embeddings'], 
+                                self.core_cfg.core_hidden_size)
         if self.use_memory:
             self.mem_head = nn.Linear(self.core_cfg.core_hidden_size, 
                                       self.core_cfg.core_hidden_size, 
                                       bias=False)
-        #self.ln_f = nn.LayerNorm(self.core_cfg.core_hidden_size, eps=1e-5)
+        self.ln_f = nn.LayerNorm(self.core_cfg.core_hidden_size, eps=1e-5)
 
     def _capture_self_attention(self, module, inputs, output):
-        weights = None
-
-        if isinstance(output, (tuple, list)) and len(output) > 1:
-            weights = output[1]
+        weights = output[-1]
 
         self.last_self_attention = (
-            weights.detach()
-            if torch.is_tensor(weights)
-            else None
+            weights.detach() if weights is not None else None
         )
+
     def _capture_cross_attention(self, module, inputs, output):
         weights = output[-1]
 
@@ -229,118 +186,69 @@ class TransformerCore(ModelCore):
             weights.detach() if weights is not None else None
         )
 
-    def forward(self, head_output, rnn_states,
-                agent_memory=None, global_memory=None,
-                history_seq=None, **kwargs):
-
+    def forward(self, head_output, rnn_states, 
+                agent_memory=None, global_memory=None, 
+                history_seq=None, **kwargs
+               ):
         self.last_self_attention = None
         self.last_cross_attention = None
-
         is_seq = not torch.is_tensor(head_output)
-
-        first_time_mem = False
-        agent_memory_batch = None
-        restored_global_memory = None
-
         if not is_seq:
             head_output = head_output.unsqueeze(1)
-
             if history_seq is not None:
                 history_seq = history_seq.unflatten(
-                    dim=1,
-                    sizes=(-1, self.core_cfg.core_hidden_size)
+                    dim=1, sizes=(-1, self.core_cfg.core_hidden_size)
                 )
-
+            first_time_mem = False
             if self.use_memory:
-                if (
-                    agent_memory is None
-                    or torch.count_nonzero(agent_memory).item() == 0
-                ):
+                # first pass with empty memory
+                if not agent_memory.abs().sum().is_nonzero():
                     agent_memory = None
                     first_time_mem = True
                 else:
                     agent_memory_batch = agent_memory.unsqueeze(1)
-
-                    if self.use_global_memory and global_memory is not None:
-                        restored_global_memory = global_memory.unflatten(
-                            dim=1,
-                            sizes=(-1, self.core_cfg.core_hidden_size)
+                    restored_global_memory = global_memory.unflatten(
+                        dim=1, sizes=(-1, self.core_cfg.core_hidden_size)
                         )
         if history_seq is not None:
             inputs = torch.cat([history_seq, head_output], dim=1)
         else:
             inputs = head_output.contiguous()
                 
-        if agent_memory_batch is not None:
+        if agent_memory is not None:
             inputs = torch.cat([agent_memory_batch, inputs], dim=1)
                 
-        position_ids = torch.arange(
-            0,
-            inputs.size(1),
-            dtype=torch.long,
-            device=inputs.device
-        ).unsqueeze(0)
+        position_ids = torch.arange(0, inputs.size(1), dtype=torch.long).to('cuda')
+        position_ids = position_ids.unsqueeze(0)
         position_embeds = self.wpe(position_ids)
+        hidden_states = inputs + position_embeds
 
-        hidden_states = self.input_layer_norm(
-            inputs + position_embeds
-        )
-
-        hidden_states = self.input_dropout(hidden_states)
-
-        # Prepare global memory
         encoder_hidden_states = None
+        if agent_memory is not None:
+            if self.use_global_memory:
+                encoder_hidden_states = restored_global_memory.contiguous()
 
-        if restored_global_memory is not None:
-            encoder_hidden_states = restored_global_memory.contiguous()
-
-        # BERT bidirectional self-attention
         block_output = self.core_transformer(
             hidden_states=hidden_states.contiguous(),
+            encoder_hidden_states=encoder_hidden_states,
             output_attentions=True,
         )
-
-        # Compatible with different Transformers versions
-        if isinstance(block_output, (tuple, list)):
-            x = block_output[0]
-        else:
-            x = block_output
-
-        # Cross-attention to global memory
-        if encoder_hidden_states is not None:
-
-            cross_output, cross_weights = self.global_cross_attention(
-                query=x,
-                key=encoder_hidden_states,
-                value=encoder_hidden_states,
-                need_weights=True,
-                average_attn_weights=False,
+        x = block_output[0]
+        if self.last_self_attention is not None:
+            print(
+                self.last_self_attention[0, :, -1, :]
+                .mean(dim=0)
+                .detach()
+                .cpu()
+                .numpy()
             )
-
-            x = self.cross_attention_norm(x + cross_output)
-
-            self.last_cross_attention = cross_weights.detach()
-
-        # Current observation representation
-        core_out = x[:, -1:]
-        # print("Hidden states:", hidden_states.shape)
-        # print("BERT output:", x.shape)
-
-        # if self.last_self_attention is not None:
-        #     print("Self attention:", self.last_self_attention.shape)
-
-        # if self.last_cross_attention is not None:
-        #     print("Cross attention:", self.last_cross_attention.shape)
-
-        # print("Core output:", core_out.shape)
-
+        core_out = x[:,-1:]
+        
         if self.use_memory:
             if first_time_mem:
                 my_new_mem = core_out.contiguous()
             else:
-                # First token is the agent memory token
-                my_new_mem = x[:, :1].contiguous()
-
+                my_new_mem, _ = torch.split(x, [1, x.size()[1] - 1], dim=1)
             my_new_mem = self.mem_head(my_new_mem)
         rnn_out_placeholder = self.rnn_placeholder(core_out).squeeze(1)
         

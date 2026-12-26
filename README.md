@@ -15,6 +15,22 @@ conda env create -f srmt_env_export.yml
 **SRMT** training is done with the `train.py` script.
 To modify the default training configuration values, one can use the command line arguments corresponding to the names of variables in `srmt/training_config.py`. 
 
+### BERT core
+
+The default core remains GPT-2. To train the bidirectional BERT version, select
+`core_backbone=bert` and enable attention history and memory:
+
+```bash
+python train.py --experiment=srmt_bert --core_backbone=bert --attn_core=true --core_memory=true --use_global_memory=true
+```
+
+Use `--core_backbone=gpt` to select the original core explicitly. The BERT core
+uses the same observation encoder and memory interface. It operates on continuous
+features and trains from scratch without a tokenizer or pretrained language model.
+Its checkpoints have different parameters from GPT checkpoints, so use a separate
+experiment directory. Evaluation reads the backbone from the checkpoint's
+`config.json`.
+
 For example, SRMT with reward functions from the [paper](https://arxiv.org/abs/2501.13200) is trained as follows.
 
 Sparse reward function:

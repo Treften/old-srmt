@@ -44,6 +44,9 @@ def make_custom_encoder(cfg: Config, obs_space: ObsSpace) -> Encoder:
 
 def make_custom_core(cfg: Config, input_size: int) -> ModelCore:
     """Factory function as required by the API."""
+    if getattr(cfg, 'core_backbone', 'gpt') == 'bert':
+        from srmt.bert_core import BertTransformerCore
+        return BertTransformerCore(cfg, input_size)
     return TransformerCore(cfg, input_size)
 
 
