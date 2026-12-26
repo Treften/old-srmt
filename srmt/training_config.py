@@ -55,7 +55,6 @@ class EnvironmentMazes(Environment):
 
 class Experiment(BaseModel):
     core_backbone: Literal['gpt', 'bert'] = 'gpt'
-    bert_variant: Literal['current', 'legacy', 'legacy_norm'] = 'current'
     environment: Environment = EnvironmentMazes()
     encoder: EncoderConfig = EncoderConfig(extra_fc_layers=1,
                                            hidden_size=512,

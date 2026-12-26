@@ -31,10 +31,6 @@ Its checkpoints have different parameters from GPT checkpoints, so use a separat
 experiment directory. Evaluation reads the backbone from the checkpoint's
 `config.json`.
 
-For older checkpoints without `core_backbone`, inference detects GPT or BERT
-from the saved parameter names. It also detects the earlier BERT variants with
-and without input layer normalization. Checkpoint loading remains strict.
-
 For example, SRMT with reward functions from the [paper](https://arxiv.org/abs/2501.13200) is trained as follows.
 
 Sparse reward function:

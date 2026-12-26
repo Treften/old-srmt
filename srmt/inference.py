@@ -17,7 +17,6 @@ from sample_factory.algo.utils.rl_utils import prepare_and_normalize_obs
 
 from utils import fix_num_threads_issue
 from srmt.preprocessing import PreprocessorConfig
-from srmt.checkpoint_compat import resolve_core_config
 from srmt.register_env import register_custom_components
 from srmt.training_config import Experiment, ExperimentBtlnck
 from srmt.register_training_utils import register_custom_model, register_custom_core
@@ -70,9 +69,32 @@ class AttnCoreMemInference:
         self.algo_cfg: AttnCoreMemInferenceConfig = config
         device = config.device
 
+        register_custom_model()
+        if (getattr(config.training_config, 'attn_core', False)
+                or getattr(config.training_config, 'core_backbone', 'gpt') == 'bert'):
+            register_custom_core()
+
         self.path = config.path_to_weights
+
         with open(os.path.join(self.path, 'config.json'), "r") as f:
-            saved_config = json.load(f)
+            flat_config = json.load(f)
+            self.exp = ExperimentBtlnck(**flat_config)
+            flat_config = Namespace(**flat_config)
+        env_name = self.exp.environment.env
+        register_custom_components(env_name)
+        config = flat_config
+
+        config.num_envs = 1
+        env = make_env_func_batched(config, env_config=AttrDict(worker_index=0, 
+                                                                vector_index=0, 
+                                                                env_id=0))
+        self.env_num_agents = env.num_agents
+        
+        actor_critic = create_actor_critic(config, 
+                                           env.observation_space, 
+                                           env.action_space)
+        actor_critic.eval()
+        env.close()
 
         if device != 'cpu' and not torch.cuda.is_available():
             os.environ['OMP_NUM_THREADS'] = str(1)
@@ -82,36 +104,18 @@ class AttnCoreMemInference:
             torch.set_num_interop_threads(1)
             log.warning('CUDA is not available, using CPU. This might be slow.')
 
+        actor_critic.model_to_device(device)
+
         if self.algo_cfg.custom_path_to_weights:
             checkpoints = [self.algo_cfg.custom_path_to_weights]
 
         else:
             name_prefix = dict(latest="checkpoint", best="best")[self.algo_cfg.checkpoint_type]
-            policy_index = saved_config.get('policy_index', 0)
+            policy_index = 0 if 'policy_index' not in flat_config else flat_config.policy_index
             checkpoints = Learner.get_checkpoints(
                 os.path.join(self.path, f"checkpoint_p{policy_index}"), f"{name_prefix}_*")
         
         checkpoint_dict = Learner.load_checkpoint(checkpoints, device)
-
-        flat_config = resolve_core_config(saved_config, checkpoint_dict['model'])
-        self.exp = ExperimentBtlnck(**flat_config)
-        config = Namespace(**flat_config)
-        register_custom_model()
-        has_gpt_core = any(key.endswith('core_transformer.attn.c_attn.weight')
-                           for key in checkpoint_dict['model'])
-        if getattr(config, 'attn_core', False) or getattr(config, 'core_backbone', 'gpt') == 'bert' or has_gpt_core:
-            register_custom_core()
-        register_custom_components(self.exp.environment.env)
-
-        config.num_envs = 1
-        env = make_env_func_batched(config, env_config=AttrDict(worker_index=0,
-                                                               vector_index=0,
-                                                               env_id=0))
-        self.env_num_agents = env.num_agents
-        actor_critic = create_actor_critic(config, env.observation_space, env.action_space)
-        actor_critic.eval()
-        env.close()
-        actor_critic.model_to_device(device)
         actor_critic.load_state_dict(checkpoint_dict['model'])
         
         self.net = actor_critic
