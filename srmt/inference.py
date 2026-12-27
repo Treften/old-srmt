@@ -32,6 +32,7 @@ except ImportError:
 
 class AttnCoreMemInferenceConfig(AlgoBase, extra=Extra.forbid):
     name: Literal['AttnCoreMem'] = 'AttnCoreMem'
+    deterministic: bool = False
     path_to_weights: str = ""
     preprocessing: PreprocessorConfig = PreprocessorConfig(use_static_cost=False,
                                                            use_dynamic_cost=False,
@@ -154,6 +155,13 @@ class AttnCoreMemInference:
                                       global_memory=self.global_memory, 
                                       history_seq=self.history_seq,
                                      )
+            if self.algo_cfg.deterministic:
+                logits = policy_outputs['action_logits']
+                if not torch.is_tensor(logits):
+                    raise ValueError("Deterministic evaluation requires discrete action logits")
+                actions = logits.argmax(dim=-1)
+                policy_outputs['actions'] = actions
+                policy_outputs['log_prob_actions'] = self.net.action_distribution().log_prob(actions)
         self.rnn_states = policy_outputs['new_rnn_states']
         # update memory and history_seq
         if self.cfg.core_memory:

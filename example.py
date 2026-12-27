@@ -13,13 +13,16 @@ from srmt.preprocessing import follower_preprocessor
 def create_custom_env(cfg, render_dir='renders', toolbox_env=False):
     env_cfg = EnvironmentBtlnck(with_animation=cfg.animation)
     env_cfg.grid_config.map_name = cfg.map_name
+    env_cfg.grid_config.seed = cfg.seed
     return create_env_base(env_cfg, render_dir=render_dir)
 
 
-def run(env, path_to_weights, checkpoint_type, log_path=None, custom_path_to_weights=None):
+def run(env, path_to_weights, checkpoint_type, log_path=None, custom_path_to_weights=None,
+        seed=0, deterministic=False):
     cfg = AttnCoreMemInferenceConfig(path_to_weights=path_to_weights,
                                      custom_path_to_weights=custom_path_to_weights,
-                                     checkpoint_type=checkpoint_type
+                                     checkpoint_type=checkpoint_type,
+                                     seed=seed, deterministic=deterministic,
                                      )
     algo = AttnCoreMemInference(cfg)
     env = follower_preprocessor(env, cfg)
@@ -33,6 +36,7 @@ def main():
     parser.add_argument('--ckpt_file', type=str, default='', help='ckpt file name')
     parser.add_argument('--ckpt_type', type=str, default='latest', help='loading latest or best-score ckpt')
     parser.add_argument('--seed', type=int, default=5, help='Random seed (default: %(default)d)')
+    parser.add_argument('--deterministic', action='store_true', help='Choose the most likely action')
     parser.add_argument('--map_name', type=str, default='bottlenecks9-nak-v1', 
                         help='Map name (default: %(default)s)')
     args = parser.parse_args()
@@ -50,6 +54,10 @@ def main():
     else:
         custom_path_to_weights = None
         ckpt_file_short_name = ''
+
+    evaluation_name = ckpt_file_short_name or args.ckpt_type
+    if args.deterministic:
+        evaluation_name += '_deterministic'
     
     print(run(create_custom_env(args, 
                                 render_dir=path_to_weights + '/' + ckpt_file_short_name,
@@ -57,8 +65,9 @@ def main():
                                ), 
               path_to_weights, 
               args.ckpt_type,
-              log_path=f'{path_to_weights}/episode_log_{args.map_name}_{ckpt_file_short_name}_seed_{args.seed}.npy',
-              custom_path_to_weights=custom_path_to_weights
+              log_path=f'{path_to_weights}/episode_log_{args.map_name}_{evaluation_name}_seed_{args.seed}.npy',
+              custom_path_to_weights=custom_path_to_weights,
+              seed=args.seed, deterministic=args.deterministic
              ))
 
 
