@@ -121,6 +121,8 @@
   "pbt_perturb_min": 1.1,
   "pbt_perturb_max": 1.5,
   "core_backbone": "bert",
+  "bert_dropout": 0.0,
+  "bert_memory_readout": false,
   "environment": {
     "grid_config": {
       "MOVES": [
@@ -215,6 +217,6 @@
   "cli_args": {
     "env": "PogemaBtlnck-v0"
   },
-  "git_hash": "2d22a7210b5fc3dee4fde6e4fa51196791c4ac70",
+  "git_hash": "949e791134ccefcbd40667877210d63ba2c30e31",
   "git_repo_name": "https://github.com/Treften/old-srmt.git"
 }
