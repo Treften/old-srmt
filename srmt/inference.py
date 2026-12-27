@@ -161,7 +161,8 @@ class AttnCoreMemInference:
                     raise ValueError("Deterministic evaluation requires discrete action logits")
                 actions = logits.argmax(dim=-1)
                 policy_outputs['actions'] = actions
-                policy_outputs['log_prob_actions'] = self.net.action_distribution().log_prob(actions)
+                # Sample Factory's categorical log_prob uses gather on [batch, 1].
+                policy_outputs['log_prob_actions'] = self.net.action_distribution().log_prob(actions.unsqueeze(-1))
         self.rnn_states = policy_outputs['new_rnn_states']
         # update memory and history_seq
         if self.cfg.core_memory:
