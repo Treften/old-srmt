@@ -46,6 +46,19 @@ The readout does not backpropagate through earlier rollout steps. The Sample
 Factory learner consumes stored memory as input. To isolate the effects, also
 run with `bert_memory_readout=false` under a different experiment name.
 
+### Compare checkpoints
+
+Evaluate GPT and BERT on the same environment seeds. The defaults select the
+latest GPT checkpoint and the best BERT checkpoint.
+
+```bash
+python compare_cores.py --gpt experiments/train_dir/nak64 --bert experiments/train_dir/rebert --episodes 20 --seed 5 --output comparison.json
+```
+
+Use `--deterministic` to select the most likely action. The report includes
+per-episode results and mean metrics. Metrics with the `_successful` suffix
+are averaged over episodes where all agents reached their targets.
+
 For example, SRMT with reward functions from the [paper](https://arxiv.org/abs/2501.13200) is trained as follows.
 
 Sparse reward function:
