@@ -28,6 +28,8 @@ class BertTransformerCore(ModelCore):
             raise ValueError("core_hidden_size must be divisible by num_attention_heads")
         dropout = getattr(cfg, 'bert_dropout', 0.0)
         self.memory_readout = getattr(cfg, 'bert_memory_readout', False)
+        self.pre_norm = getattr(cfg, 'bert_pre_norm', False)
+        self.causal = getattr(cfg, 'bert_causal', False)
         if self.memory_readout and not self.use_memory:
             raise ValueError("bert_memory_readout requires core_memory=true")
 
@@ -66,6 +68,29 @@ class BertTransformerCore(ModelCore):
         self.last_self_attention = None
         self.last_cross_attention = None
 
+    def _run_bert_layer(self, hidden):
+        mask = None
+        if self.causal:
+            length = hidden.size(1)
+            blocked = torch.ones(length, length, dtype=torch.bool, device=hidden.device).triu(1)
+            mask = torch.zeros(length, length, dtype=hidden.dtype, device=hidden.device)
+            mask = mask.masked_fill(blocked, torch.finfo(hidden.dtype).min)[None, None]
+
+        layer = self.core_transformer
+        if not self.pre_norm:
+            outputs = layer(hidden_states=hidden, attention_mask=mask, output_attentions=True)
+            return outputs[0], outputs[1]
+
+        # Reuse the BERT projections and move each LayerNorm before its sublayer.
+        attention = layer.attention
+        normalized = attention.output.LayerNorm(hidden)
+        outputs = attention.self(normalized, attention_mask=mask, output_attentions=True)
+        hidden = hidden + attention.output.dropout(attention.output.dense(outputs[0]))
+        normalized = layer.output.LayerNorm(hidden)
+        feed_forward = layer.output.dense(layer.intermediate(normalized))
+        hidden = hidden + layer.output.dropout(feed_forward)
+        return hidden, outputs[1]
+
     def forward(self, head_output, rnn_states, agent_memory=None, global_memory=None,
                 history_seq=None, **kwargs):
         # One observation per batch item, as in the GPT core.
@@ -87,18 +112,17 @@ class BertTransformerCore(ModelCore):
 
         positions = torch.arange(inputs.size(1), device=inputs.device).unsqueeze(0)
         hidden = self.input_dropout(self.input_norm(inputs + self.wpe(positions)))
-        # Encoder mode has no causal mask. Every token can attend to every other token.
-        outputs = self.core_transformer(hidden_states=hidden, output_attentions=True)
-        hidden = outputs[0]
-        self.last_self_attention = outputs[1].detach()
+        hidden, attention = self._run_bert_layer(hidden)
+        self.last_self_attention = attention.detach()
         self.last_cross_attention = None
 
         if self.global_cross_attention is not None and global_memory is not None:
             shared = global_memory.reshape(batch_size, -1, hidden_size)
+            query = self.cross_attention_norm(hidden) if self.pre_norm else hidden
             cross, weights = self.global_cross_attention(
-                hidden, shared, shared, need_weights=True, average_attn_weights=False,
+                query, shared, shared, need_weights=True, average_attn_weights=False,
             )
-            hidden = self.cross_attention_norm(hidden + cross)
+            hidden = hidden + cross if self.pre_norm else self.cross_attention_norm(hidden + cross)
             self.last_cross_attention = weights.detach()
 
         core_out = hidden[:, -1:]

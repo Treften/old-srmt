@@ -46,6 +46,28 @@ The readout does not backpropagate through earlier rollout steps. The Sample
 Factory learner consumes stored memory as input. To isolate the effects, also
 run with `bert_memory_readout=false` under a different experiment name.
 
+### BERT normalization and attention experiment
+
+`bert_pre_norm` moves the self-attention, feed-forward and global cross-attention
+normalizations before their respective sublayers. `bert_causal` applies a strict
+causal mask to self-attention. With the memory token first, that token cannot
+read later observation or history tokens through self-attention. Global cross
+attention still reads the previous shared memory.
+
+Both switches default to `false` so existing checkpoints retain their behavior.
+Train each configuration in a separate directory. The following commands use
+the bottleneck settings from the BERT comparison:
+
+```bash
+python train.py --experiment=bert_pre_norm --core_backbone=bert --attn_core=true --core_memory=true --use_global_memory=true --bert_dropout=0 --bert_memory_readout=false --bert_pre_norm=true --bert_causal=false --positive_reward=true --intrinsic_target_reward=0.005 --seed=42
+python train.py --experiment=bert_causal --core_backbone=bert --attn_core=true --core_memory=true --use_global_memory=true --bert_dropout=0 --bert_memory_readout=false --bert_pre_norm=false --bert_causal=true --positive_reward=true --intrinsic_target_reward=0.005 --seed=42
+python train.py --experiment=bert_pre_norm_causal --core_backbone=bert --attn_core=true --core_memory=true --use_global_memory=true --bert_dropout=0 --bert_memory_readout=false --bert_pre_norm=true --bert_causal=true --positive_reward=true --intrinsic_target_reward=0.005 --seed=42
+```
+
+Compare with the original `rebert` run only after confirming its remaining
+training settings match. Select checkpoints on validation maps and report results
+on held-out maps using the same evaluation seeds.
+
 ### Compare checkpoints
 
 Evaluate GPT and BERT on the same environment seeds. The defaults select the

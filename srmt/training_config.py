@@ -57,6 +57,8 @@ class Experiment(BaseModel):
     core_backbone: Literal['gpt', 'bert'] = 'gpt'
     bert_dropout: float = Field(0.0, ge=0.0, lt=1.0)
     bert_memory_readout: bool = False
+    bert_pre_norm: bool = False
+    bert_causal: bool = False
     environment: Environment = EnvironmentMazes()
     encoder: EncoderConfig = EncoderConfig(extra_fc_layers=1,
                                            hidden_size=512,
