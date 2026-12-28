@@ -82,6 +82,10 @@ and memory readout settings. With a checkpoint it uses the saved configuration
 and weights. Older PyTorch versions may not support loading NumPy metrics from
 checkpoints with `weights_only=True`. The optional comparison reports the L2
 change in each core parameter between checkpoints.
+For checkpoints you created and trust, add `--trusted-checkpoint` if your
+PyTorch version cannot load the stored NumPy metrics. This enables pickle
+loading for every checkpoint passed to the command. Pickle files can execute
+code when loaded, so do not use this flag with untrusted files.
 
 ### Compare checkpoints
 

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import pickle
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,18 +13,24 @@ import numpy as np
 from srmt.bert_core import BertTransformerCore
 
 
-def load_saved_model(checkpoint):
+def load_saved_model(checkpoint, trusted=False):
+    if trusted:
+        return torch.load(checkpoint, map_location='cpu', weights_only=False)['model']
     # Some Sample Factory checkpoints also store NumPy scalar metrics.
     scalar = np._core.multiarray.scalar if hasattr(np, '_core') else np.core.multiarray.scalar
     numpy_types = [(scalar, 'numpy.core.multiarray.scalar'), np.dtype]
     numpy_types.extend(type(np.dtype(name)) for name in ('float64', 'float32', 'int64', 'int32', 'bool'))
     safe_globals = getattr(torch.serialization, 'safe_globals', None)
-    with safe_globals(numpy_types) if safe_globals else nullcontext():
-        return torch.load(checkpoint, map_location='cpu', weights_only=True)['model']
+    try:
+        with safe_globals(numpy_types) if safe_globals else nullcontext():
+            return torch.load(checkpoint, map_location='cpu', weights_only=True)['model']
+    except pickle.UnpicklingError as exc:
+        raise RuntimeError('Could not load checkpoint with weights_only=True. '
+                           'For your own trusted checkpoint, pass --trusted-checkpoint.') from exc
 
 
-def weight_changes(first, second):
-    a, b = load_saved_model(first), load_saved_model(second)
+def weight_changes(first, second, trusted=False):
+    a, b = load_saved_model(first, trusted), load_saved_model(second, trusted)
     changes = {}
     for name, value in a.items():
         if name.startswith('core.') and name in b and torch.is_tensor(value):
@@ -32,14 +39,14 @@ def weight_changes(first, second):
     return changes
 
 
-def inspect_core(config, checkpoint=None):
+def inspect_core(config, checkpoint=None, trusted=False):
     cfg = SimpleNamespace(**config)
     width = cfg.core['core_hidden_size']
     input_size = config.get('encoder', {}).get('hidden_size', width)
     torch.manual_seed(42)
     core = BertTransformerCore(cfg, input_size).eval()
     if checkpoint:
-        state = {key[len('core.'):]: value for key, value in load_saved_model(checkpoint).items()
+        state = {key[len('core.'):]: value for key, value in load_saved_model(checkpoint, trusted).items()
                  if key.startswith('core.')}
         core.load_state_dict(state, strict=True)
 
@@ -94,6 +101,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--experiment', help='Experiment directory containing config.json')
     parser.add_argument('--checkpoint', help='Optional trusted checkpoint path for the saved configuration')
+    parser.add_argument('--trusted-checkpoint', action='store_true',
+                        help='Allow pickle loading only for checkpoints you trust')
     parser.add_argument('--compare-checkpoint', help='Compare core weights with another checkpoint')
     parser.add_argument('--compare-masks', action='store_true',
                         help='Compare causal and bidirectional attention with the same checkpoint')
@@ -113,15 +122,15 @@ def main():
                   'core_memory': True, 'use_global_memory': True, 'bert_dropout': 0.0}
     if args.compare_masks:
         results = {
-            f'causal={causal}': inspect_core(dict(config, bert_causal=causal), args.checkpoint)
+            f'causal={causal}': inspect_core(dict(config, bert_causal=causal), args.checkpoint, args.trusted_checkpoint)
             for causal in (False, True)
         }
         if args.compare_checkpoint:
-            results['weight_changes'] = weight_changes(args.checkpoint, args.compare_checkpoint)
+            results['weight_changes'] = weight_changes(args.checkpoint, args.compare_checkpoint, args.trusted_checkpoint)
     elif args.checkpoint:
-        results = {'saved_configuration': inspect_core(config, args.checkpoint)}
+        results = {'saved_configuration': inspect_core(config, args.checkpoint, args.trusted_checkpoint)}
         if args.compare_checkpoint:
-            results['weight_changes'] = weight_changes(args.checkpoint, args.compare_checkpoint)
+            results['weight_changes'] = weight_changes(args.checkpoint, args.compare_checkpoint, args.trusted_checkpoint)
     else:
         results = {}
         for pre_norm in (False, True):
