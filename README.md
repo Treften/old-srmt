@@ -68,6 +68,21 @@ Compare with the original `rebert` run only after confirming its remaining
 training settings match. Select checkpoints on validation maps and report results
 on held-out maps using the same evaluation seeds.
 
+### Inspect BERT gradients
+
+```bash
+python debug_bert.py --experiment experiments/train_dir/rebert
+python debug_bert.py --experiment experiments/train_dir/rebert --checkpoint experiments/train_dir/rebert/checkpoint_p0/best_000000560_9175040_CSR_1.000.pth
+python debug_bert.py --experiment experiments/train_dir/rebert --checkpoint experiments/train_dir/rebert/checkpoint_p0/best_000000560_9175040_CSR_1.000.pth --compare-checkpoint experiments/train_dir/rebert/checkpoint_p0/checkpoint_000000000_0.pth
+```
+
+The script uses synthetic inputs and a random projection of the core output as a
+gradient probe. Without a checkpoint it compares the normalization, causal mask
+and memory readout settings. With a checkpoint it uses the saved configuration
+and weights. Older PyTorch versions may not support loading NumPy metrics from
+checkpoints with `weights_only=True`. The optional comparison reports the L2
+change in each core parameter between checkpoints.
+
 ### Compare checkpoints
 
 Evaluate GPT and BERT on the same environment seeds. The defaults select the

@@ -78,8 +78,8 @@ class BertTransformerCore(ModelCore):
 
         layer = self.core_transformer
         if not self.pre_norm:
-            outputs = layer(hidden_states=hidden, attention_mask=mask, output_attentions=True)
-            return outputs[0], outputs[1]
+            attention_output, weights = layer.attention(hidden, attention_mask=mask, output_attentions=True)
+            return layer.output(layer.intermediate(attention_output), attention_output), weights
 
         # Reuse the BERT projections and move each LayerNorm before its sublayer.
         attention = layer.attention
