@@ -46,6 +46,32 @@ The readout does not backpropagate through earlier rollout steps. The Sample
 Factory learner consumes stored memory as input. To isolate the effects, also
 run with `bert_memory_readout=false` under a different experiment name.
 
+`bert_memory_scale` controls the fixed coefficient applied to the projected
+memory in the policy representation. Its default is `1.0` for compatibility
+with existing checkpoints. It only affects the forward pass when
+`bert_memory_readout=true`. For a smaller contribution, train a separate run:
+
+```bash
+python train.py --experiment=bert_readout_scale01 --core_backbone=bert --attn_core=true --use_rnn=false --core_memory=true --use_global_memory=true --bert_dropout=0 --bert_memory_readout=true --bert_memory_scale=0.1 --target_reward=true --positive_reward=true --intrinsic_target_reward=0.005 --seed=42
+```
+
+### Residual core
+
+The `resnet` backbone uses residual blocks on the encoder's feature vectors.
+It pools history with increasing weights for recent observations, reads shared
+memory with multi-head attention, and writes a new memory vector from the
+processed features. The memory projection also contributes to the policy
+representation so it receives a direct gradient from PPO losses.
+
+```bash
+python train.py --experiment=resnet_core --core_backbone=resnet --attn_core=true --use_rnn=false --core_memory=true --use_global_memory=true --resnet_core_blocks=2 --resnet_core_expansion=2 --resnet_core_dropout=0 --target_reward=true --positive_reward=true --intrinsic_target_reward=0.005 --seed=42
+```
+
+`resnet_core_blocks` sets the number of residual blocks and
+`resnet_core_expansion` sets their hidden width multiplier. This core operates
+on vectors produced by the existing convolutional observation encoder. Use a
+separate experiment directory for its checkpoints.
+
 ### BERT normalization and attention experiment
 
 `bert_pre_norm` moves the self-attention, feed-forward and global cross-attention

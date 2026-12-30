@@ -53,7 +53,7 @@ def run(config=None):
         params.wandb_thread_mode = False
 
     if (str(config.get("attn_core", None)).lower() == "true"
-            or config.get("core_backbone") == "bert"):
+            or config.get("core_backbone") in ("bert", "resnet")):
         register_custom_core()
     exp = Experiment(**config)
     flat_config = Namespace(**exp.dict())

@@ -28,6 +28,7 @@ class BertTransformerCore(ModelCore):
             raise ValueError("core_hidden_size must be divisible by num_attention_heads")
         dropout = getattr(cfg, 'bert_dropout', 0.0)
         self.memory_readout = getattr(cfg, 'bert_memory_readout', False)
+        self.memory_scale = getattr(cfg, 'bert_memory_scale', 1.0)
         self.pre_norm = getattr(cfg, 'bert_pre_norm', False)
         self.causal = getattr(cfg, 'bert_causal', False)
         if self.memory_readout and not self.use_memory:
@@ -134,7 +135,7 @@ class BertTransformerCore(ModelCore):
             if self.memory_readout:
                 # PPO consumes stored memory as a constant. Include the write
                 # projection in the policy path so it receives a direct gradient.
-                core_out = core_out + new_memory
+                core_out = core_out + self.memory_scale * new_memory
             extra['agent_new_memory'] = new_memory.squeeze(1)
             extra['global_memory'] = global_memory
         rnn_out = self.rnn_placeholder(core_out).squeeze(1)

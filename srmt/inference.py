@@ -72,7 +72,7 @@ class AttnCoreMemInference:
 
         register_custom_model()
         if (getattr(config.training_config, 'attn_core', False)
-                or getattr(config.training_config, 'core_backbone', 'gpt') == 'bert'):
+                or getattr(config.training_config, 'core_backbone', 'gpt') in ('bert', 'resnet')):
             register_custom_core()
 
         self.path = config.path_to_weights

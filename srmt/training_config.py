@@ -54,9 +54,13 @@ class EnvironmentMazes(Environment):
 
 
 class Experiment(BaseModel):
-    core_backbone: Literal['gpt', 'bert'] = 'gpt'
+    core_backbone: Literal['gpt', 'bert', 'resnet'] = 'gpt'
+    resnet_core_blocks: int = Field(2, ge=1)
+    resnet_core_expansion: int = Field(2, ge=1)
+    resnet_core_dropout: float = Field(0.0, ge=0.0, lt=1.0)
     bert_dropout: float = Field(0.0, ge=0.0, lt=1.0)
     bert_memory_readout: bool = False
+    bert_memory_scale: float = Field(1.0, ge=0.0)
     bert_pre_norm: bool = False
     bert_causal: bool = False
     environment: Environment = EnvironmentMazes()
