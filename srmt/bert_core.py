@@ -116,6 +116,13 @@ class BertTransformerCore(ModelCore):
         hidden, attention = self._run_bert_layer(hidden)
         self.last_self_attention = attention.detach()
         self.last_cross_attention = None
+        print(
+            self.last_self_attention[0, :, -1, :]
+            .mean(dim=0)
+            .detach()
+            .cpu()
+            .numpy()
+        )
 
         if self.global_cross_attention is not None and global_memory is not None:
             shared = global_memory.reshape(batch_size, -1, hidden_size)
