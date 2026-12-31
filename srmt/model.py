@@ -236,14 +236,14 @@ class TransformerCore(ModelCore):
             output_attentions=True,
         )
         x = block_output[0]
-        if self.last_self_attention is not None:
-            print(
-                self.last_self_attention[0, :, -1, :]
-                .mean(dim=0)
-                .detach()
-                .cpu()
-                .numpy()
-            )
+        # if self.last_self_attention is not None:
+        #     print(
+        #         self.last_self_attention[0, :, -1, :]
+        #         .mean(dim=0)
+        #         .detach()
+        #         .cpu()
+        #         .numpy()
+        #     )
         core_out = x[:,-1:]
         
         if self.use_memory:
