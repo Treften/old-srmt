@@ -46,6 +46,29 @@ The readout does not backpropagate through earlier rollout steps. The Sample
 Factory learner consumes stored memory as input. To isolate the effects, also
 run with `bert_memory_readout=false` under a different experiment name.
 
+### Memory ablation during evaluation
+
+`compare_cores.py` accepts `--zero-agent-memory` and `--zero-global-memory`.
+Each option zeros the corresponding input on every inference step for both
+models. Checkpoints and model architecture remain unchanged. Omit both flags
+for the baseline, or pass either or both to evaluate the other three modes.
+
+```bash
+python compare_cores.py \
+    --gpt experiments/train_dir/nak64 \
+    --bert experiments/train_dir/bert_scale01 \
+    --gpt-checkpoint=latest \
+    --bert-checkpoint=best \
+    --episodes 20 --seed 5 --deterministic \
+    --zero-agent-memory --output zero_agent.json
+```
+
+For direct inference, set `zero_agent_memory=True` or
+`zero_global_memory=True` in `AttnCoreMemInferenceConfig`. History remains
+enabled. Zeroing global memory leaves the attention module active, so its
+output can still include learned biases. In GPT, agent ablation retains the
+zero memory token to keep global attention available.
+
 `bert_memory_scale` controls the fixed coefficient applied to the projected
 memory in the policy representation. Its default is `1.0` for compatibility
 with existing checkpoints. It only affects the forward pass when

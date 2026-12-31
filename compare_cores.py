@@ -12,10 +12,12 @@ from srmt.preprocessing import follower_preprocessor
 from utils.eval_utils import run_episode
 
 
-def evaluate(path, checkpoint_type, seeds, map_name, deterministic):
+def evaluate(path, checkpoint_type, seeds, map_name, deterministic,
+             zero_agent_memory=False, zero_global_memory=False):
     config = AttnCoreMemInferenceConfig(
         path_to_weights=path, checkpoint_type=checkpoint_type,
         seed=seeds[0], deterministic=deterministic,
+        zero_agent_memory=zero_agent_memory, zero_global_memory=zero_global_memory,
     )
     agent = AttnCoreMemInference(config)
     episodes = []
@@ -58,6 +60,10 @@ def main():
     parser.add_argument('--seed', type=int, default=5)
     parser.add_argument('--episodes', type=int, default=20)
     parser.add_argument('--deterministic', action='store_true')
+    parser.add_argument('--zero-agent-memory', action='store_true',
+                        help='Zero agent memory inputs at every evaluation step')
+    parser.add_argument('--zero-global-memory', action='store_true',
+                        help='Zero global memory inputs at every evaluation step')
     parser.add_argument('--output', help='Optional JSON output path')
     args = parser.parse_args()
     if args.episodes < 1:
@@ -66,8 +72,12 @@ def main():
     results = {
         'map_name': args.map_name,
         'deterministic': args.deterministic,
-        'gpt': evaluate(args.gpt, args.gpt_checkpoint, seeds, args.map_name, args.deterministic),
-        'bert': evaluate(args.bert, args.bert_checkpoint, seeds, args.map_name, args.deterministic),
+        'zero_agent_memory': args.zero_agent_memory,
+        'zero_global_memory': args.zero_global_memory,
+        'gpt': evaluate(args.gpt, args.gpt_checkpoint, seeds, args.map_name, args.deterministic,
+                        args.zero_agent_memory, args.zero_global_memory),
+        'bert': evaluate(args.bert, args.bert_checkpoint, seeds, args.map_name, args.deterministic,
+                         args.zero_agent_memory, args.zero_global_memory),
     }
     if args.output:
         Path(args.output).write_text(json.dumps(results, indent=2), encoding='utf-8')

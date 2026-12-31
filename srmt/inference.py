@@ -33,6 +33,8 @@ except ImportError:
 class AttnCoreMemInferenceConfig(AlgoBase, extra=Extra.forbid):
     name: Literal['AttnCoreMem'] = 'AttnCoreMem'
     deterministic: bool = False
+    zero_agent_memory: bool = False
+    zero_global_memory: bool = False
     path_to_weights: str = ""
     preprocessing: PreprocessorConfig = PreprocessorConfig(use_static_cost=False,
                                                            use_dynamic_cost=False,
@@ -81,6 +83,9 @@ class AttnCoreMemInference:
             flat_config = json.load(f)
             self.exp = ExperimentBtlnck(**flat_config)
             flat_config = Namespace(**flat_config)
+        # GPT normally treats an all-zero agent memory as the first step.
+        # Keep its token during ablation so global attention remains available.
+        flat_config.preserve_zero_agent_memory = self.algo_cfg.zero_agent_memory
         env_name = self.exp.environment.env
         register_custom_components(env_name)
         config = flat_config
@@ -148,11 +153,17 @@ class AttnCoreMemInference:
                 dtype=torch.float32, device=self.device) if self.history_seq is None else self.history_seq
 
         obs = AttrDict(self.transform_dict_observations(observations))
+        agent_memory = self.agent_memory
+        global_memory = self.global_memory
+        if self.algo_cfg.zero_agent_memory and agent_memory is not None:
+            agent_memory = torch.zeros_like(agent_memory)
+        if self.algo_cfg.zero_global_memory and global_memory is not None:
+            global_memory = torch.zeros_like(global_memory)
         with torch.no_grad():
             policy_outputs = self.net(prepare_and_normalize_obs(self.net, obs), 
                                       self.rnn_states,
-                                      agent_memory=self.agent_memory, 
-                                      global_memory=self.global_memory, 
+                                      agent_memory=agent_memory,
+                                      global_memory=global_memory,
                                       history_seq=self.history_seq,
                                      )
             if self.algo_cfg.deterministic:

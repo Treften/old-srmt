@@ -146,6 +146,7 @@ class TransformerCore(ModelCore):
         self.core_cfg: CoreConfig = CoreConfig(**cfg.core)
         self.use_memory = cfg.core_memory
         self.use_global_memory = cfg.use_global_memory
+        self.preserve_zero_agent_memory = getattr(cfg, 'preserve_zero_agent_memory', False)
         self.num_agents = cfg.environment['grid_config']['num_agents']
         core_cfg_copy = cfg.core.copy()
         core_cfg_copy['hidden_size'] = core_cfg_copy.pop('core_hidden_size')
@@ -202,7 +203,8 @@ class TransformerCore(ModelCore):
             first_time_mem = False
             if self.use_memory:
                 # first pass with empty memory
-                if not agent_memory.abs().sum().is_nonzero():
+                if (not self.preserve_zero_agent_memory
+                        and not agent_memory.abs().sum().is_nonzero()):
                     agent_memory = None
                     first_time_mem = True
                 else:
