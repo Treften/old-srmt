@@ -69,6 +69,21 @@ enabled. Zeroing global memory leaves the attention module active, so its
 output can still include learned biases. In GPT, agent ablation retains the
 zero memory token to keep global attention available.
 
+To override the BERT readout coefficient for evaluation, pass
+`--bert-memory-scale` to `compare_cores.py`. It applies to the second model
+and requires a BERT checkpoint trained with `bert_memory_readout=true`.
+The saved checkpoint and training configuration remain unchanged. A value of
+zero disables the direct readout contribution while leaving memory inputs active.
+
+```bash
+python compare_cores.py --gpt experiments/train_dir/vvm62 \
+    --bert experiments/train_dir/bert_scale01 --bert-checkpoint=latest \
+    --bert-memory-scale=0 --deterministic --output scale0.json
+```
+
+For direct inference, use `bert_memory_scale_override=0.0` in
+`AttnCoreMemInferenceConfig`.
+
 `bert_memory_scale` controls the fixed coefficient applied to the projected
 memory in the policy representation. Its default is `1.0` for compatibility
 with existing checkpoints. It only affects the forward pass when

@@ -21,7 +21,7 @@ from srmt.register_env import register_custom_components
 from srmt.training_config import Experiment, ExperimentBtlnck
 from srmt.register_training_utils import register_custom_model, register_custom_core
 
-from pydantic import Extra, validator
+from pydantic import Extra, Field, validator
 from typing import Optional
 
 try:
@@ -35,6 +35,7 @@ class AttnCoreMemInferenceConfig(AlgoBase, extra=Extra.forbid):
     deterministic: bool = False
     zero_agent_memory: bool = False
     zero_global_memory: bool = False
+    bert_memory_scale_override: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
     path_to_weights: str = ""
     preprocessing: PreprocessorConfig = PreprocessorConfig(use_static_cost=False,
                                                            use_dynamic_cost=False,
@@ -83,6 +84,10 @@ class AttnCoreMemInference:
             flat_config = json.load(f)
             self.exp = ExperimentBtlnck(**flat_config)
             flat_config = Namespace(**flat_config)
+        if self.algo_cfg.bert_memory_scale_override is not None:
+            if self.exp.core_backbone != 'bert' or not self.exp.bert_memory_readout:
+                raise ValueError('BERT memory scale override requires a BERT checkpoint with memory readout enabled')
+            flat_config.bert_memory_scale = self.algo_cfg.bert_memory_scale_override
         # GPT normally treats an all-zero agent memory as the first step.
         # Keep its token during ablation so global attention remains available.
         flat_config.preserve_zero_agent_memory = self.algo_cfg.zero_agent_memory

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from argparse import Namespace
 from pathlib import Path
 from statistics import mean
@@ -13,11 +14,12 @@ from utils.eval_utils import run_episode
 
 
 def evaluate(path, checkpoint_type, seeds, map_name, deterministic,
-             zero_agent_memory=False, zero_global_memory=False):
+             zero_agent_memory=False, zero_global_memory=False, bert_memory_scale_override=None):
     config = AttnCoreMemInferenceConfig(
         path_to_weights=path, checkpoint_type=checkpoint_type,
         seed=seeds[0], deterministic=deterministic,
         zero_agent_memory=zero_agent_memory, zero_global_memory=zero_global_memory,
+        bert_memory_scale_override=bert_memory_scale_override,
     )
     agent = AttnCoreMemInference(config)
     episodes = []
@@ -64,20 +66,26 @@ def main():
                         help='Zero agent memory inputs at every evaluation step')
     parser.add_argument('--zero-global-memory', action='store_true',
                         help='Zero global memory inputs at every evaluation step')
+    parser.add_argument('--bert-memory-scale', type=float, default=None,
+                        help='Override the second model’s BERT readout scale during evaluation')
     parser.add_argument('--output', help='Optional JSON output path')
     args = parser.parse_args()
     if args.episodes < 1:
         parser.error('--episodes must be positive')
+    if args.bert_memory_scale is not None and (
+            not math.isfinite(args.bert_memory_scale) or args.bert_memory_scale < 0):
+        parser.error('--bert-memory-scale must be finite and nonnegative')
     seeds = list(range(args.seed, args.seed + args.episodes))
     results = {
         'map_name': args.map_name,
         'deterministic': args.deterministic,
         'zero_agent_memory': args.zero_agent_memory,
         'zero_global_memory': args.zero_global_memory,
+        'bert_memory_scale': args.bert_memory_scale,
         'gpt': evaluate(args.gpt, args.gpt_checkpoint, seeds, args.map_name, args.deterministic,
                         args.zero_agent_memory, args.zero_global_memory),
         'bert': evaluate(args.bert, args.bert_checkpoint, seeds, args.map_name, args.deterministic,
-                         args.zero_agent_memory, args.zero_global_memory),
+                         args.zero_agent_memory, args.zero_global_memory, args.bert_memory_scale),
     }
     if args.output:
         Path(args.output).write_text(json.dumps(results, indent=2), encoding='utf-8')
