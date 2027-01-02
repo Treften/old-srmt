@@ -5,6 +5,8 @@ import yaml
 map_files = [
     'bottlenecks-9-330',
     'test-bottlenecks-9-31000',
+    'mazes_train',
+    'mazes_test',
             ]
 
 maps = {}

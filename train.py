@@ -1,6 +1,6 @@
 from sys import argv
 
-from srmt.training_config import ExperimentBtlnck
+from srmt.training_config import ExperimentBtlnck, ExperimentMazes
 from srmt.training_utils import run, create_sf_config
 import logging
 
@@ -41,9 +41,18 @@ def parse_args_to_items(argv_):
 def main():
     #logging.getLogger().setLevel(logging.ERROR)
     #logging.getLogger("sample_factory").setLevel(logging.ERROR)
-    experiment = ExperimentBtlnck()
-    experiment = create_sf_config(experiment).__dict__
     keys, values = parse_args_to_items(list(argv))
+    if 'preset' in keys:
+        index = keys.index('preset')
+        preset = values.pop(index)
+        keys.pop(index)
+    else:
+        preset = 'btlnck'
+    presets = {'btlnck': ExperimentBtlnck, 'mazes': ExperimentMazes}
+    if preset not in presets:
+        raise ValueError(f'Unknown preset {preset!r}. Choose from {tuple(presets)}')
+    experiment = presets[preset]()
+    experiment = create_sf_config(experiment).__dict__
     update_dict(experiment, keys, values)
     run(config=experiment)
 

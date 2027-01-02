@@ -47,7 +47,7 @@ class EnvironmentMazes(Environment):
     grid_config: DecMAPFConfig = DecMAPFConfig(on_target='restart', 
                                                collision_system='soft',
                                                max_episode_steps=512,
-                                               map_name=r'mazes-.+',
+                                               map_name=r'mazes-train-.+',
                                                num_agents=64,
                                                obs_radius=5,
                                               )
@@ -147,6 +147,12 @@ class Experiment(BaseModel):
     env: Literal['PogemaMazes-v0', 'PogemaBtlnck-v0', "PogemaRandom-v0"] = "PogemaMazes-v0"
 
     serial_mode: bool = False 
+
+
+class ExperimentMazes(Experiment):
+    environment: EnvironmentMazes = EnvironmentMazes()
+    env: Literal['PogemaMazes-v0'] = 'PogemaMazes-v0'
+    experiment: str = 'exp_mazes'
 
 
 class EnvironmentBtlnck(Environment):

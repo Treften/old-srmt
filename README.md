@@ -15,6 +15,45 @@ conda env create -f srmt_env_export.yml
 **SRMT** training is done with the `train.py` script.
 To modify the default training configuration values, one can use the command line arguments corresponding to the names of variables in `srmt/training_config.py`. 
 
+### Mazes training
+
+Select the Mazes preset explicitly. The default preset remains Bottlenecks.
+
+```bash
+python train.py \
+    --preset=mazes \
+    --experiment=mazes_gpt \
+    --attn_core=true \
+    --use_rnn=false \
+    --core_memory=true \
+    --use_global_memory=true
+```
+
+The preset uses 64 agents, observation radius 5, soft collisions and restarts
+at targets. It selects `mazes-train-*` from `env/mazes_train.yaml`. The remaining
+layouts are in `env/mazes_test.yaml` and are selected with `mazes-test-.+`.
+Both files were split from the original `env/mazes.yaml` with seed 42, using
+102 training and 26 test layouts. The numeric suffix identifies the original
+`validation-mazes-seed-*` map. To reproduce the split, run
+`python split_mazes.py --seed=42 --train-fraction=0.8`.
+
+For evaluation with two Mazes checkpoints, use the test pattern explicitly:
+
+```bash
+python compare_cores.py \
+    --gpt experiments/train_dir/mazes_gpt \
+    --bert experiments/train_dir/mazes_bert \
+    --gpt-checkpoint=latest --bert-checkpoint=latest \
+    --map-name='mazes-test-.+' --map-per-episode --episodes=26 --seed=5 \
+    --deterministic --output=mazes_comparison.json
+```
+
+`--map-per-episode` cycles through matching maps in sorted order. With 26
+episodes each test map is evaluated once. Without it, maps are sampled at reset.
+
+The source file originally labels all layouts as validation maps. Training on
+the train split consumes those layouts. Use `--preset=btlnck` for Bottlenecks.
+
 ### BERT core
 
 The default core remains GPT-2. To train the bidirectional BERT version, select

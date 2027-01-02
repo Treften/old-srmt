@@ -18,7 +18,7 @@ from sample_factory.algo.utils.rl_utils import prepare_and_normalize_obs
 from utils import fix_num_threads_issue
 from srmt.preprocessing import PreprocessorConfig
 from srmt.register_env import register_custom_components
-from srmt.training_config import Experiment, ExperimentBtlnck
+from srmt.training_config import Experiment, ExperimentBtlnck, ExperimentMazes
 from srmt.register_training_utils import register_custom_model, register_custom_core
 
 from pydantic import Extra, Field, validator
@@ -82,7 +82,10 @@ class AttnCoreMemInference:
 
         with open(os.path.join(self.path, 'config.json'), "r") as f:
             flat_config = json.load(f)
-            self.exp = ExperimentBtlnck(**flat_config)
+            environment = flat_config.get('environment', {})
+            experiment_type = (ExperimentMazes if environment.get('env') == 'PogemaMazes-v0'
+                               else ExperimentBtlnck)
+            self.exp = experiment_type(**flat_config)
             flat_config = Namespace(**flat_config)
         if self.algo_cfg.bert_memory_scale_override is not None:
             if self.exp.core_backbone != 'bert' or not self.exp.bert_memory_readout:
